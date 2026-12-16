@@ -1,0 +1,270 @@
+name: Deploy to cPanel
+
+on:
+  push:
+    branches:
+      - staging
+      - main
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      install_requirements:
+        description: Run pip install -r requirements.txt on cPanel after sync
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/main' && 'production' || 'staging') }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-target:
+    name: Resolve Deployment Target
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.target.outputs.environment }}
+      install_requirements: ${{ steps.target.outputs.install_requirements }}
+    steps:
+      - name: Determine target environment
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENV_NAME="${{ inputs.environment }}"
+            INSTALL_REQS="${{ inputs.install_requirements }}"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            ENV_NAME="production"
+            INSTALL_REQS="false"
+          else
+            ENV_NAME="staging"
+            INSTALL_REQS="false"
+          fi
+          echo "environment=${ENV_NAME}" >> "$GITHUB_OUTPUT"
+          echo "install_requirements=${INSTALL_REQS}" >> "$GITHUB_OUTPUT"
+          echo "Target environment: ${ENV_NAME}"
+
+  build-frontend:
+    name: Build Frontend Bundle
+    needs: resolve-target
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve-target.outputs.environment }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend for ${{ needs.resolve-target.outputs.environment }}
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '/api/v1' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || '' }}
+          VITE_WS_URL: ${{ vars.VITE_WS_URL || '' }}
+          VITE_SOCKET_URL: ${{ vars.VITE_SOCKET_URL || '' }}
+          VITE_DEFAULT_LANGUAGE: ${{ vars.VITE_DEFAULT_LANGUAGE || 'en' }}
+          VITE_MAX_UPLOAD_MB: ${{ vars.VITE_MAX_UPLOAD_MB || '25' }}
+        run: npm run build
+
+      - name: Verify build output and Apache .htaccess
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+
+      - name: Upload frontend dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist-${{ needs.resolve-target.outputs.environment }}
+          path: frontend/dist
+          include-hidden-files: true
+          retention-days: 7
+
+  verify-backend:
+    name: Verify Backend Syntax
+    needs: resolve-target
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile Python sources
+        run: |
+          python -m compileall -q \
+            app.py \
+            wsgi.py \
+            api \
+            config \
+            core \
+            integrations \
+            jobs \
+            migrations \
+            models \
+            realtime_ws \
+            schemas \
+            scripts \
+            services \
+            utils
+
+  deploy-cpanel:
+    name: Deploy to cPanel (${{ needs.resolve-target.outputs.environment }})
+    needs:
+      - resolve-target
+      - build-frontend
+      - verify-backend
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve-target.outputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist-${{ needs.resolve-target.outputs.environment }}
+          path: frontend-dist
+
+      - name: Validate deployment configuration
+        env:
+          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          CPANEL_SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          CPANEL_SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          CPANEL_FRONTEND_PATH: ${{ secrets.CPANEL_FRONTEND_PATH }}
+          CPANEL_BACKEND_PATH: ${{ secrets.CPANEL_BACKEND_PATH }}
+        run: |
+          missing=""
+          for key in CPANEL_SSH_HOST CPANEL_SSH_USER CPANEL_SSH_PRIVATE_KEY CPANEL_FRONTEND_PATH CPANEL_BACKEND_PATH; do
+            if [ -z "${!key}" ]; then
+              missing="${missing} ${key}"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Environment secrets for ${{ needs.resolve-target.outputs.environment }}:${missing}"
+            echo "See README.md for cPanel + GitHub Environments setup instructions."
+            exit 1
+          fi
+
+      - name: Setup SSH credentials
+        env:
+          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT || '22' }}
+          CPANEL_SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          CPANEL_SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$CPANEL_SSH_PRIVATE_KEY" > ~/.ssh/id_cpanel
+          chmod 600 ~/.ssh/id_cpanel
+          if [ -n "$CPANEL_SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$CPANEL_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$CPANEL_SSH_PORT" -H "$CPANEL_SSH_HOST" >> ~/.ssh/known_hosts
+          fi
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync frontend dist to cPanel
+        env:
+          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT || '22' }}
+          CPANEL_SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          CPANEL_FRONTEND_PATH: ${{ secrets.CPANEL_FRONTEND_PATH }}
+        run: |
+          ssh -i ~/.ssh/id_cpanel -p "$CPANEL_SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
+            "mkdir -p '${CPANEL_FRONTEND_PATH}'"
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/id_cpanel -p ${CPANEL_SSH_PORT}" \
+            --exclude='.well-known/' \
+            --exclude='cgi-bin/' \
+            --exclude='error_log' \
+            frontend-dist/ "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}:${CPANEL_FRONTEND_PATH}/"
+
+      - name: Sync backend source to cPanel
+        env:
+          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT || '22' }}
+          CPANEL_SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          CPANEL_BACKEND_PATH: ${{ secrets.CPANEL_BACKEND_PATH }}
+        run: |
+          ssh -i ~/.ssh/id_cpanel -p "$CPANEL_SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
+            "mkdir -p '${CPANEL_BACKEND_PATH}'"
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/id_cpanel -p ${CPANEL_SSH_PORT}" \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='venv/' \
+            --exclude='.venv/' \
+            --exclude='logs/' \
+            --exclude='storage/' \
+            --exclude='static/uploads/' \
+            --exclude='tmp/' \
+            --exclude='__pycache__/' \
+            --exclude='.pytest_cache/' \
+            --exclude='htmlcov/' \
+            --exclude='.coverage*' \
+            --exclude='tests/' \
+            --exclude='*.pyc' \
+            --exclude='*.pyo' \
+            backend/ "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}:${CPANEL_BACKEND_PATH}/"
+
+      - name: Install Python dependencies (optional) and restart Passenger
+        env:
+          CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT || '22' }}
+          CPANEL_SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          CPANEL_BACKEND_PATH: ${{ secrets.CPANEL_BACKEND_PATH }}
+          CPANEL_PYTHON_BIN: ${{ secrets.CPANEL_PYTHON_BIN }}
+          INSTALL_REQS: ${{ needs.resolve-target.outputs.install_requirements }}
+        run: |
+          ssh -i ~/.ssh/id_cpanel -p "$CPANEL_SSH_PORT" "${CPANEL_SSH_USER}@${CPANEL_SSH_HOST}" \
+            "set -e
+             cd '${CPANEL_BACKEND_PATH}'
+             if [ '${INSTALL_REQS}' = 'true' ]; then
+               if [ -z '${CPANEL_PYTHON_BIN}' ]; then
+                 echo '::error::CPANEL_PYTHON_BIN secret must be set to use install_requirements=true'
+                 exit 1
+               fi
+               '${CPANEL_PYTHON_BIN}' -m pip install -r requirements.txt
+             fi
+             mkdir -p tmp logs storage static/uploads
+             touch tmp/restart.txt
+             echo 'Passenger restart signaled at tmp/restart.txt'"
+
+      - name: Verify backend health endpoint (if HEALTHCHECK_URL is configured)
+        if: ${{ vars.HEALTHCHECK_URL != '' }}
+        env:
+          HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
+        run: |
+          sleep 5
+          curl -fsS --retry 3 --retry-delay 5 "$HEALTHCHECK_URL"
+          echo ""
+          echo "Health check passed for $HEALTHCHECK_URL"
+
+      - name: Clean up temporary SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_cpanel
