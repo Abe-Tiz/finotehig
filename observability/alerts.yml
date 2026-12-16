@@ -1,0 +1,19 @@
+groups:
+  - name: catchy-backend
+    rules:
+      - alert: CatchyBackendErrorRate
+        expr: sum(increase(catchy_http_requests_total{status=~"5.."}[1m])) > 100
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 100 backend errors per minute
+          description: '{{ $value }} server errors were recorded in the last minute.'
+      - alert: CatchyBackendHighP95Latency
+        expr: histogram_quantile(0.95, sum by (le) (rate(catchy_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Backend P95 latency is above one second
+          description: P95 request latency has exceeded one second for five minutes.

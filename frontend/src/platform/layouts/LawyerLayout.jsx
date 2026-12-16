@@ -1,0 +1,1 @@
+export { PlatformLayout as LawyerLayout } from './PlatformLayout';

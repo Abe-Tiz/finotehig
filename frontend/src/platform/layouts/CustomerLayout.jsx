@@ -1,0 +1,1 @@
+export { PlatformLayout as CustomerLayout } from './PlatformLayout';

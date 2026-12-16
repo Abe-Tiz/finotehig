@@ -1,0 +1,175 @@
+# =============================================================
+# Catchy Finote-hig — Backend Requirements (Production)
+# Python 3.11+ | Flask + MongoDB + Celery + WebSockets + AI
+# No pinned versions — pip resolves latest compatible
+# =============================================================
+
+# ---------- Core Web Framework ----------
+Flask
+Werkzeug
+Jinja2
+MarkupSafe
+itsdangerous
+click
+blinker
+
+# ---------- WSGI Production Server ----------
+gunicorn
+gevent
+gevent-websocket
+
+# ---------- Config & Environment ----------
+python-dotenv
+pydantic
+pydantic-settings
+dnspython
+
+# ---------- MongoDB ----------
+pymongo
+mongoengine
+beanie
+motor
+
+# ---------- Redis / Cache / Rate Limiter ----------
+redis
+hiredis
+prometheus-client
+psutil
+Flask-Caching
+Flask-Limiter
+
+# ---------- Auth & Security ----------
+Flask-JWT-Extended
+PyJWT
+passlib
+bcrypt
+argon2-cffi
+cryptography
+pyotp
+qrcode
+Flask-CORS
+Flask-Talisman
+
+# ---------- Validation & Serialization ----------
+marshmallow
+webargs
+flask-marshmallow
+apispec
+apispec-webframeworks
+
+# ---------- API Docs ----------
+flasgger
+flask-swagger-ui
+
+# ---------- WebSockets ----------
+Flask-SocketIO
+python-socketio
+python-engineio
+simple-websocket
+
+
+# ---------- Background Jobs ----------
+celery
+flower
+
+# ---------- Payments ----------
+stripe
+requests
+
+# ---------- Maps & Geo ----------
+googlemaps
+geopy
+shapely
+
+# ---------- SMS / Email ----------
+africastalking
+sendgrid
+twilio
+Flask-Mail
+afromessage-service
+
+# ---------- WebRTC ----------
+aiortc
+pyee
+
+# ---------- Phase 5B — AI via Google Gemini ----------
+google-genai==2.6.0
+httpx
+
+# Document extraction
+
+pdfplumber
+python-docx
+Pillow
+pytesseract
+
+
+# ---------- Local AI (Phase 5B — offline mode) ----------
+sentence-transformers
+torch
+llama-cpp-python
+huggingface-hub
+tiktoken
+
+# Document extraction
+pdfplumber
+python-docx
+Pillow
+pytesseract
+
+
+# ---------- Document Processing ----------
+pypdf
+pdfplumber
+python-docx
+openpyxl
+Pillow
+pytesseract
+python-magic
+
+# ---------- File Storage ----------
+boto3
+minio
+
+# ---------- Internationalization ----------
+Flask-Babel
+Babel
+
+# ---------- Date/Time ----------
+python-dateutil
+pytz
+arrow
+
+# ---------- Logging & Monitoring ----------
+structlog
+loguru
+sentry-sdk[flask]
+prometheus-flask-exporter
+
+# ---------- Data Utilities ----------
+python-slugify
+email-validator
+phonenumbers
+
+# ---------- Serialization ----------
+orjson
+ujson
+
+# ---------- HTTP Clients ----------
+httpx
+aiohttp
+
+# ---------- Misc ----------
+Faker
+python-json-logger
+tenacity
+
+
+#------------Testing------------
+pytest
+pytest-cov
+pytest-mock
+pytest-flask
+mongomock
+freezegun
+eventlet

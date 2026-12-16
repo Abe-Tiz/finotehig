@@ -1,0 +1,1 @@
+export { PlatformLayout as SupportLayout } from './PlatformLayout';

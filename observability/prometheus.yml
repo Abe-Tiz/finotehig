@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: catchy-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["${APP_METRICS_TARGET}"]
+        labels:
+          service: catchy-backend
+    authorization:
+      type: Bearer
+      credentials: ${METRICS_TOKEN}
+
+  - job_name: host
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          service: observability-host
+
+rule_files:
+  - /etc/prometheus/alerts.yml

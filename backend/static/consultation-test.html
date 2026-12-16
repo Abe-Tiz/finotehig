@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Catchy Finote-hig — Consultation Test</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 960px; margin: 1rem auto; padding: 0 1rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+  input, button, select, textarea { padding: .4rem .6rem; font: inherit; }
+  input, textarea { flex: 1; min-width: 220px; }
+  #log { background: #111; color: #d4ffd4; padding: .75rem; border-radius: 6px; height: 260px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+  video { background: #000; width: 300px; height: 200px; border-radius: 6px; }
+  .status { padding: .25rem .5rem; border-radius: 4px; background: #eee; }
+  .status.on { background: #c8e6c9; }
+  .status.off { background: #ffcdd2; }
+  h2 { margin: .75rem 0 .25rem; font-size: 1rem; }
+</style>
+</head>
+<body>
+<h1>Catchy Finote-hig — Consultation Test Client</h1>
+
+<h2>1. Auth</h2>
+<div class="row">
+  <input id="token" placeholder="JWT access token" />
+  <button onclick="connect()">Connect</button>
+  <span id="conn" class="status off">disconnected</span>
+</div>
+
+<h2>2. Join Consultation</h2>
+<div class="row">
+  <input id="consultation_id" placeholder="consultation_id" />
+  <button onclick="join()">Join</button>
+  <button onclick="leave()">Leave</button>
+</div>
+
+<h2>3. Chat</h2>
+<div class="row">
+  <input id="chat_msg" placeholder="Message..." />
+  <button onclick="sendChat()">Send</button>
+  <button onclick="sendTyping(true)">Typing</button>
+</div>
+
+<h2>4. Voice / Video (WebRTC)</h2>
+<div class="row">
+  <select id="rtc_mode">
+    <option value="video">video</option>
+    <option value="voice">voice</option>
+  </select>
+  <button onclick="startRTC()">Start</button>
+  <button onclick="stopRTC()">Stop</button>
+</div>
+<div class="row">
+  <video id="localVideo" autoplay muted playsinline></video>
+  <video id="remoteVideo" autoplay playsinline></video>
+</div>
+
+<h2>Log</h2>
+<div id="log"></div>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+let socket, pc, localStream, baseUrl = location.origin;
+
+function log(msg, data) {
+  const el = document.getElementById('log');
+  const line = document.createElement('div');
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}` + (data ? ' ' + JSON.stringify(data) : '');
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setStatus(on) {
+  const el = document.getElementById('conn');
+  el.className = 'status ' + (on ? 'on' : 'off');
+  el.textContent = on ? 'connected' : 'disconnected';
+}
+
+function connect() {
+  const token = document.getElementById('token').value.trim();
+  if (!token) return alert('Paste a JWT first');
+  socket = io(baseUrl, { auth: { token }, transports: ['websocket', 'polling'] });
+
+  socket.on('connect', () => { setStatus(true); log('socket connected'); });
+  socket.on('disconnect', () => { setStatus(false); log('socket disconnected'); });
+  socket.on('connected', d => log('server welcome', d));
+  socket.on('consultation:joined', d => log('joined', d));
+  socket.on('consultation:left', d => log('left', d));
+  socket.on('chat:new', m => log('chat:new', m));
+  socket.on('chat:typing', d => log('chat:typing', d));
+  socket.on('chat:read', d => log('chat:read', d));
+  socket.on('rtc:offer', onRemoteOffer);
+  socket.on('rtc:answer', onRemoteAnswer);
+  socket.on('rtc:ice', onRemoteIce);
+  socket.on('rtc:bye', () => log('remote hung up'));
+  socket.on('error', e => log('ERROR', e));
+  socket.on('notification:new', (n) => {log('notification:new', n)});
+
+// After connect, subscribe to user room:
+  socket.emit('notifications:subscribe');
+}
+
+function cid() { return document.getElementById('consultation_id').value.trim(); }
+
+function join() { socket.emit('consultation:join', { consultation_id: cid() }); }
+function leave() { socket.emit('consultation:leave', { consultation_id: cid() }); }
+
+function sendChat() {
+  const content = document.getElementById('chat_msg').value;
+  if (!content) return;
+  socket.emit('chat:send', { consultation_id: cid(), content, message_type: 'text' });
+  document.getElementById('chat_msg').value = '';
+}
+function sendTyping(v) { socket.emit('chat:typing', { consultation_id: cid(), typing: v }); }
+
+async function startRTC() {
+  const mode = document.getElementById('rtc_mode').value;
+  const constraints = mode === 'video'
+    ? { audio: true, video: { width: 640, height: 480 } }
+    : { audio: true, video: false };
+
+  // Fetch ICE servers
+  const rtcRes = await fetch(`/api/v1/consultations/${cid()}/rtc-credentials`, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + document.getElementById('token').value }
+  });
+  const rtcData = await rtcRes.json();
+  if (!rtcData.success) return log('rtc-credentials failed', rtcData);
+
+  localStream = await navigator.mediaDevices.getUserMedia(constraints);
+  document.getElementById('localVideo').srcObject = localStream;
+
+  pc = new RTCPeerConnection({ iceServers: rtcData.data.ice_servers });
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+  pc.ontrack = (ev) => { document.getElementById('remoteVideo').srcObject = ev.streams[0]; };
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate) socket.emit('rtc:ice', { consultation_id: cid(), candidate: ev.candidate });
+  };
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  socket.emit('rtc:offer', { consultation_id: cid(), sdp: pc.localDescription });
+  log('sent offer (' + mode + ')');
+}
+
+async function onRemoteOffer(data) {
+  if (!pc) await startRTC();
+  await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  socket.emit('rtc:answer', { consultation_id: cid(), sdp: pc.localDescription });
+  log('sent answer');
+}
+
+async function onRemoteAnswer(data) {
+  if (!pc) return;
+  await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+  log('applied remote answer');
+}
+
+function onRemoteIce(data) {
+  if (!pc || !data.candidate) return;
+  pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(e => log('ICE error', e));
+}
+
+function stopRTC() {
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  if (pc) { pc.close(); pc = null; }
+  socket.emit('rtc:bye', { consultation_id: cid() });
+  document.getElementById('localVideo').srcObject = null;
+  document.getElementById('remoteVideo').srcObject = null;
+  log('stopped RTC');
+}
+</script>
+</body>
+</html>

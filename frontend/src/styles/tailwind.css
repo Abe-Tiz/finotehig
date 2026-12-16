@@ -1,0 +1,341 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─────────────────────────────────────────────────────────────
+   BASE
+   ───────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-700 font-sans;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-navy-900 font-semibold tracking-tight;
+  }
+
+  a {
+    @apply text-brand-700 hover:text-brand-800 transition-colors;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-navy-900;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(255, 104, 0, 0.35);
+    border-radius: 6px;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   COMPONENTS
+   ───────────────────────────────────────────────────────────── */
+@layer components {
+
+  /* Public dark hero sections inherit white body text, but base heading styles
+     assign navy directly to h1–h6. Restore the section color unless a heading
+     explicitly chooses another palette token. */
+  .public-site .text-white :is(h1, h2, h3, h4, h5, h6) {
+    color: #fff;
+  }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 font-medium rounded-md
+           transition-colors duration-150
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-sm { @apply text-sm px-3 py-1.5; }
+  .btn-md { @apply text-sm px-4 py-2; }
+  .btn-lg { @apply text-base px-5 py-2.5; }
+
+  .btn-primary   { @apply btn bg-brand-700   text-white       hover:bg-brand-800   active:bg-brand-900; }
+  .btn-secondary { @apply btn bg-navy-900    text-white       hover:bg-navy-800    active:bg-navy-700; }
+  .btn-accent    { @apply btn bg-accent-500  text-navy-900    hover:bg-accent-600  active:bg-accent-700; }
+  .btn-ghost     { @apply btn bg-transparent text-navy-900 border border-ink-200 hover:bg-ink-100 active:bg-ink-200; }
+  .btn-danger    { @apply btn bg-danger-600  text-white       hover:bg-danger-700  active:bg-danger-800; }
+  .btn-link      { @apply btn bg-transparent text-brand-700 hover:text-brand-800 px-0 py-0; }
+
+  /* ─── SURFACES ─── */
+  .card { @apply bg-white border border-ink-200 rounded-lg shadow-card; }
+  .card-header { @apply px-5 py-4 border-b border-ink-200; }
+  .card-body   { @apply px-5 py-4; }
+  .card-footer { @apply px-5 py-4 border-t border-ink-200; }
+
+  /* ─── CHIPS ─── */
+  .chip          { @apply inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border; }
+  .chip-open     { @apply chip bg-navy-50    text-navy-700    border-navy-200; }
+  .chip-progress { @apply chip bg-accent-50  text-accent-700  border-accent-200; }
+  .chip-hold     { @apply chip bg-warning-50 text-warning-700 border-warning-200; }
+  .chip-closed   { @apply chip bg-success-50 text-success-700 border-success-200; }
+  .chip-archived { @apply chip bg-ink-100    text-ink-600     border-ink-200; }
+
+  .chip-admin    { @apply chip bg-navy-50    text-navy-900    border-navy-200; }
+  .chip-lawyer   { @apply chip bg-brand-50   text-brand-700   border-brand-200; }
+  .chip-customer { @apply chip bg-accent-50  text-accent-700  border-accent-200; }
+  .chip-support  { @apply chip bg-ink-100    text-ink-700     border-ink-200; }
+
+  /* ─── BADGES ─── */
+  .badge-pilot {
+    @apply inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded
+           bg-brand-50 text-brand-700 border border-brand-200;
+  }
+  .badge-verified {
+    @apply inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded
+           bg-success-50 text-success-700 border border-success-200;
+  }
+  .badge-tier-bronze   { @apply inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded bg-[#FFF3EB] text-[#993B00] border border-[#FFE1CC]; }
+  .badge-tier-silver   { @apply inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]; }
+  .badge-tier-gold     { @apply inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded bg-warning-50 text-warning-700 border border-warning-200; }
+  .badge-tier-platinum { @apply inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded bg-navy-50 text-navy-800 border border-navy-200; }
+
+  /* ─── BANNERS ─── */
+  .banner         { @apply flex items-start gap-3 px-4 py-3 rounded-md border text-sm; }
+  .banner-info    { @apply banner bg-accent-50  border-accent-200  text-accent-900; }
+  .banner-success { @apply banner bg-success-50 border-success-200 text-success-800; }
+  .banner-warning { @apply banner bg-warning-50 border-warning-200 text-warning-800; }
+  .banner-danger  { @apply banner bg-danger-50  border-danger-200  text-danger-800; }
+  .banner-pilot   { @apply banner bg-brand-50   border-brand-200   text-brand-800; }
+
+  /* ─── INPUTS ─── */
+  .input {
+    @apply w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm
+           text-ink-900 placeholder:text-ink-500
+           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30
+           disabled:bg-ink-100 disabled:cursor-not-allowed;
+  }
+  .input-error { @apply border-danger-500 focus:border-danger-500 focus:ring-danger-500/30; }
+  .label       { @apply block text-sm font-medium text-navy-900 mb-1; }
+  .helper-text { @apply text-xs text-ink-500 mt-1; }
+  .error-text  { @apply text-xs text-danger-600 mt-1; }
+
+  /* ─── LINKS ─── */
+  .link { @apply text-brand-700 hover:text-brand-800 underline-offset-2 hover:underline; }
+
+  /* ─── SECTION ─── */
+  .section-title    { @apply text-lg font-semibold text-navy-900; }
+  .section-subtitle { @apply text-sm text-ink-500; }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   UTILITIES
+   ───────────────────────────────────────────────────────────── */
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+  .hide-scrollbar::-webkit-scrollbar { display: none; }
+  .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .bg-gradient-brand { background-image: linear-gradient(135deg, #061B30 0%, #E65A00 100%); }
+}
+
+
+
+.nav-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.nav-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.nav-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+.nav-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+
+
+
+/* ─────────────────────────────────────────────────────────────
+   FullCalendar — Tailwind theme
+   (scoped to .fc-* classes emitted by @fullcalendar/* packages)
+   ───────────────────────────────────────────────────────────── */
+
+.fc {
+  --fc-border-color:        theme('colors.ink.200');
+  --fc-today-bg-color:      theme('colors.brand.50');
+  --fc-now-indicator-color: theme('colors.danger.500');
+  --fc-page-bg-color:       #ffffff;
+}
+
+@layer components {
+  /* Toolbar */
+  .fc .fc-toolbar-title {
+    @apply text-lg font-semibold text-navy-900;
+  }
+
+  .fc .fc-button {
+    @apply bg-brand-700 border-brand-700 text-xs font-medium px-3 py-1.5 rounded-md shadow-none capitalize;
+  }
+  .fc .fc-button:hover {
+    @apply bg-brand-800 border-brand-800;
+  }
+  .fc .fc-button:focus {
+    @apply ring-2 ring-brand-300 ring-offset-0;
+  }
+  .fc .fc-button-primary:not(:disabled).fc-button-active {
+    @apply bg-brand-700 border-brand-700;
+  }
+  .fc .fc-today-button {
+    @apply bg-white text-ink-700 border border-ink-200;
+  }
+  .fc .fc-today-button:hover {
+    @apply bg-ink-50 text-navy-900;
+  }
+
+  /* Events */
+  .fc .fc-event {
+    @apply cursor-pointer rounded text-xs px-1 py-0.5 border;
+  }
+  .fc .fc-event:hover {
+    @apply brightness-105;
+  }
+
+  /* Column headers */
+  .fc .fc-col-header-cell-cushion {
+    @apply text-xs text-ink-600 uppercase tracking-wide;
+  }
+
+  /* Time labels */
+  .fc .fc-timegrid-slot-label,
+  .fc .fc-timegrid-axis-cushion,
+  .fc .fc-list-event-time {
+    @apply text-xs text-ink-500;
+  }
+
+  /* List view */
+  .fc .fc-list-day-cushion {
+    @apply bg-ink-50 text-xs text-ink-700;
+  }
+  .fc .fc-list-event-title {
+    @apply text-sm;
+  }
+}
+
+/* Custom scrollbar for calendar cells */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #E2E8F0; /* gray-200 */
+  border-radius: 10px;
+}
+.custom-scrollbar:hover::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1; /* gray-300 */
+}
+
+
+/* Add to the bottom of your index.css */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.7s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  opacity: 0; /* Start hidden */
+  will-change: opacity, transform;
+}
+
+
+/* Pulsing Customer Marker */
+.pulsing-marker {
+  background-color: #0A2E50;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 0 0 0 rgba(10, 46, 80, 0.7);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(10, 46, 80, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 15px rgba(10, 46, 80, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(10, 46, 80, 0);
+  }
+}
+
+/* Map Tooltip Styling */
+.custom-map-tooltip.leaflet-tooltip {
+  background-color: white !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1) !important;
+  padding: 0 !important;
+}
+.custom-map-tooltip.leaflet-tooltip::before {
+  border-top-color: white !important;
+}
+
+
+
+/* Pulsing Customer Marker */
+.pulsing-marker {
+  background-color: #0A2E50;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 0 0 0 rgba(10, 46, 80, 0.7);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(10, 46, 80, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 15px rgba(10, 46, 80, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(10, 46, 80, 0);
+  }
+}
+
+/* Permanent Tooltip for Customer */
+.custom-customer-tooltip.leaflet-tooltip {
+  background-color: #1e293b !important; /* navy-900 */
+  color: white !important;
+  border: none !important;
+  border-radius: 6px !important;
+  font-weight: bold !important;
+  font-size: 12px !important;
+  padding: 4px 8px !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1) !important;
+}
+.custom-customer-tooltip.leaflet-tooltip::before {
+  border-top-color: #1e293b !important;
+}

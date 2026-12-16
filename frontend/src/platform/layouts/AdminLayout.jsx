@@ -1,0 +1,1 @@
+export { PlatformLayout as AdminLayout } from './PlatformLayout';

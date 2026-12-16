@@ -1,0 +1,18 @@
+{
+  "title": "Catchy Backend",
+  "uid": "catchy-backend",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    { "id": 1, "title": "Requests per second", "type": "timeseries", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }, "targets": [{ "expr": "sum by (service) (rate(catchy_http_requests_total[5m]))", "legendFormat": "{{service}}", "refId": "A" }] },
+    { "id": 2, "title": "P95 / P99 latency", "type": "timeseries", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }, "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(catchy_http_request_duration_seconds_bucket[5m])))", "legendFormat": "P95", "refId": "A" }, { "expr": "histogram_quantile(0.99, sum by (le) (rate(catchy_http_request_duration_seconds_bucket[5m])))", "legendFormat": "P99", "refId": "B" }] },
+    { "id": 3, "title": "5xx errors per minute", "type": "timeseries", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }, "targets": [{ "expr": "sum by (service) (increase(catchy_http_requests_total{status=~\"5..\"}[1m]))", "legendFormat": "{{service}}", "refId": "A" }] },
+    { "id": 4, "title": "Host CPU / memory", "type": "timeseries", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }, "targets": [{ "expr": "catchy_host_cpu_percent", "legendFormat": "CPU %", "refId": "A" }, { "expr": "catchy_host_memory_percent", "legendFormat": "Memory %", "refId": "B" }, { "expr": "catchy_host_disk_percent", "legendFormat": "Disk %", "refId": "C" }] },
+    { "id": 5, "title": "Network throughput", "type": "timeseries", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 }, "targets": [{ "expr": "sum by (device) (rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*\"}[5m]))", "legendFormat": "RX {{device}}", "refId": "A" }, { "expr": "sum by (device) (rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|docker.*\"}[5m]))", "legendFormat": "TX {{device}}", "refId": "B" }] },
+    { "id": 6, "title": "Host disk usage", "type": "timeseries", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 }, "targets": [{ "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"})", "legendFormat": "{{instance}}", "refId": "A" }] },
+    { "id": 7, "title": "Application saturation and uptime", "type": "timeseries", "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 }, "targets": [{ "expr": "catchy_process_threads", "legendFormat": "Threads", "refId": "A" }, { "expr": "catchy_celery_queue_depth", "legendFormat": "Queued tasks", "refId": "B" }, { "expr": "catchy_process_uptime_seconds / 3600", "legendFormat": "Process uptime (hours)", "refId": "C" }, { "expr": "node_time_seconds - node_boot_time_seconds", "legendFormat": "Host uptime (seconds)", "refId": "D" }] },
+    { "id": 8, "title": "Related application logs", "type": "logs", "datasource": { "type": "loki", "uid": "loki" }, "gridPos": { "h": 10, "w": 24, "x": 0, "y": 32 }, "targets": [{ "expr": "{service=\"catchy-backend\"} | json", "refId": "A" }] }
+  ]
+}
